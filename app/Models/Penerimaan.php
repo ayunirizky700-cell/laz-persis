@@ -10,6 +10,8 @@ class Penerimaan extends Model
     use HasFactory;
 
     protected $table = 'penerimaan';
+
+    // Menggunakan guarded kosong berarti semua kolom boleh diisi (mass assignment)
     protected $guarded = [];
 
     protected $casts = [
@@ -29,7 +31,7 @@ class Penerimaan extends Model
         return $this->belongsTo(\App\Models\Program::class, 'program_id');
     }
 
-    // TAMBAHKAN INI: Relasi ke validator (User yang validasi)
+    // Relasi ke validator (User yang validasi)
     public function validator()
     {
         return $this->belongsTo(\App\Models\User::class, 'validated_by');

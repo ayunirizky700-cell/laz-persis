@@ -27,6 +27,14 @@
             box-sizing: border-box;
         }
 
+        .dashboard-col-8 {
+            flex: 0 0 66.666667%;
+            max-width: 66.666667%;
+            padding-right: 15px;
+            padding-left: 15px;
+            box-sizing: border-box;
+        }
+
         /* Mengatur Kartu */
         .card-custom {
             background: #fff;
@@ -78,7 +86,8 @@
         @media (max-width: 768px) {
 
             .dashboard-col-4,
-            .dashboard-col-3 {
+            .dashboard-col-3,
+            .dashboard-col-8 {
                 flex: 0 0 100%;
                 max-width: 100%;
                 margin-bottom: 15px;
@@ -129,6 +138,35 @@
             @endif
         </div>
 
+        <!-- ======================================================== -->
+        <!-- BAGIAN GRAFIK DASHBOARD (REVISI PAK ASEP)                -->
+        <!-- ======================================================== -->
+        <div class="dashboard-row">
+
+            <!-- Grafik Keuangan (Kiri) -->
+            <div class="dashboard-col-8">
+                <div class="card-custom">
+                    <h5 class="fw-bold mb-4" style="color: #333; font-size: 1.1rem;">📊 Grafik Penerimaan & Penyaluran
+                        ({{ date('Y') }})</h5>
+                    <div style="position: relative; height:300px; width:100%">
+                        <canvas id="grafikKeuangan"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Grafik Pengguna (Kanan) -->
+            <div class="dashboard-col-4">
+                <div class="card-custom">
+                    <h5 class="fw-bold mb-4" style="color: #333; font-size: 1.1rem;">👥 Data Muzakki & Mustahik</h5>
+                    <div style="position: relative; height:300px; width:100%">
+                        <canvas id="grafikPengguna"></canvas>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+        <!-- ======================================================== -->
+
         <!-- 3. Statistik Pengguna: HANYA Super Admin (1) yang boleh lihat -->
         @if($role_id == 1)
             <h5 class="fw-bold mb-3 mt-4">Statistik Pengguna</h5>
@@ -168,4 +206,80 @@
         @endif
 
     </div>
+
+    {{-- SCRIPT CHART.JS UNTUK MENAMPILKAN GRAFIK --}}
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            // 1. Grafik Keuangan (Bar Chart)
+            const ctxKeuangan = document.getElementById('grafikKeuangan').getContext('2d');
+            new Chart(ctxKeuangan, {
+                type: 'bar',
+                data: {
+                    labels: ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Ags', 'Sep', 'Okt', 'Nov', 'Des'],
+                    datasets: [
+                        {
+                            label: 'Penerimaan (Rp)',
+                            data: {!! json_encode($dataPenerimaan) !!},
+                            backgroundColor: 'rgba(25, 135, 84, 0.8)', // Hijau LAZ Persis
+                            borderColor: 'rgba(25, 135, 84, 1)',
+                            borderWidth: 1,
+                            borderRadius: 4
+                        },
+                        {
+                            label: 'Penyaluran (Rp)',
+                            data: {!! json_encode($dataPenyaluran) !!},
+                            backgroundColor: 'rgba(220, 53, 69, 0.8)', // Merah
+                            borderColor: 'rgba(220, 53, 69, 1)',
+                            borderWidth: 1,
+                            borderRadius: 4
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {position: 'top'}
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: function (value) {
+                                    return 'Rp ' + value.toLocaleString('id-ID');
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // 2. Grafik Pengguna (Doughnut Chart)
+            const ctxPengguna = document.getElementById('grafikPengguna').getContext('2d');
+            new Chart(ctxPengguna, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Muzakki', 'Mustahik'], // <-- Label ejaan diperbaiki
+                    datasets: [{
+                        data: [{{ $totalMuzakki }}, {{ $totalMustahik }}], // <-- Variabel ejaan diperbaiki
+                        backgroundColor: [
+                            'rgba(13, 110, 253, 0.8)', // Biru
+                            'rgba(25, 135, 84, 0.8)'   // Hijau
+                        ],
+                        borderWidth: 2,
+                        hoverOffset: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {position: 'bottom'}
+                    },
+                    cutout: '60%' // Membuat lubang di tengah donat
+                }
+            });
+        });
+    </script>
 </x-app-layout>

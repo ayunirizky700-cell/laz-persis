@@ -17,8 +17,8 @@ class PenerimaanController extends Controller
 
         if ($request->filled('search')) {
             $query->where(function ($q) use ($request) {
-                // Sesuaikan 'nomor_transaksi' dengan nama kolom di database (kode_penerimaan)
-                $q->where('kode_penerimaan', 'like', '%' . $request->search . '%')
+                // PERBAIKAN: Ubah 'kode_penerimaan' menjadi 'nomor_transaksi'
+                $q->where('nomor_transaksi', 'like', '%' . $request->search . '%')
                     ->orWhere('nama_donatur', 'like', '%' . $request->search . '%');
             });
         }
@@ -42,51 +42,61 @@ class PenerimaanController extends Controller
 
     public function store(Request $request)
     {
-        // 1. Validasi Input (PERBAIKAN UTAMA DI SINI)
+        // 1. Validasi Input (Sudah disesuaikan dengan database)
         $validated = $request->validate([
             'tanggal' => 'required|date',
-            // Ubah jadi nullable karena ada opsi donatur anonim
             'muzakki_id' => 'nullable|exists:muzakki,id',
             'nama_donatur' => 'nullable|string|max:255',
             'program_id' => 'nullable|exists:program,id',
-            // GANTI 'jenis' MENJADI 'jenis_dana'
             'jenis_dana' => 'required|string',
             'nominal' => 'required|numeric|min:1000',
             'metode_pembayaran' => 'required|string',
             'no_referensi' => 'nullable|string',
             'keterangan' => 'nullable|string',
             'status' => 'required|in:pending,valid',
+            // Tambahkan validasi bukti pembayaran
+            'bukti_pembayaran' => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
         ]);
 
-        // 2. Otomatis isi created_by (ID user yang login)
+        // 2. Otomatis isi created_by
         $validated['created_by'] = auth()->id();
 
-        // 3. Otomatis buat kode_penerimaan
+        // 3. Otomatis buat nomor_transaksi (PERBAIKAN UTAMA)
         $tahun = date('Y');
         $lastData = \App\Models\Penerimaan::whereYear('created_at', $tahun)->latest('id')->first();
-        $lastNumber = $lastData ? (int) substr($lastData->kode_penerimaan, -4) : 0;
-        $validated['kode_penerimaan'] = 'PNR-' . $tahun . '-' . str_pad($lastNumber + 1, 4, '0', STR_PAD_LEFT);
 
-        // 4. Logika Validasi (Jika statusnya langsung 'valid')
+        // Ambil 4 digit terakhir dari nomor_transaksi lama, jika tidak ada mulai dari 0
+        $lastNumber = $lastData ? (int) substr($lastData->nomor_transaksi, -4) : 0;
+
+        // Generate nomor baru (Contoh: TRX-IN-2026-0001)
+        $validated['nomor_transaksi'] = 'TRX-IN-' . $tahun . '-' . str_pad($lastNumber + 1, 4, '0', STR_PAD_LEFT);
+
+        // 4. Logika Upload Bukti Pembayaran (Jika ada file yang diupload)
+        if ($request->hasFile('bukti_pembayaran')) {
+            $path = $request->file('bukti_pembayaran')->store('bukti-penerimaan', 'public');
+            $validated['bukti_pembayaran'] = $path;
+        }
+
+        // 5. Logika Validasi (Jika statusnya langsung 'valid')
         if ($validated['status'] === 'valid') {
             $validated['validated_by'] = auth()->id();
             $validated['validated_at'] = now();
         }
 
-        // 5. Simpan ke Database
+        // 6. Simpan ke Database
         $penerimaan = \App\Models\Penerimaan::create($validated);
 
-        // 6. Catat Activity Log
+        // 7. Catat Activity Log
         if (class_exists('\App\Models\ActivityLog')) {
             \App\Models\ActivityLog::catat(
                 'create',
                 'penerimaan',
-                'Tambah penerimaan: ' . $penerimaan->kode_penerimaan,
+                'Tambah penerimaan: ' . $penerimaan->nomor_transaksi, // Ubah ke nomor_transaksi
                 $penerimaan->id
             );
         }
 
-        // 7. Redirect kembali ke halaman index
+        // 8. Redirect kembali ke halaman index
         return redirect()->route('penerimaan.index')->with('success', 'Data Penerimaan berhasil disimpan!');
     }
 
@@ -113,7 +123,7 @@ class PenerimaanController extends Controller
         ActivityLog::catat(
             'validasi',
             'penerimaan',
-            'Validasi: ' . $penerimaan->kode_penerimaan . ' → ' . $request->status,
+            'Validasi: ' . $penerimaan->nomor_transaksi . ' → ' . $request->status, // Ubah ke nomor_transaksi
             $penerimaan->id
         );
 
@@ -140,11 +150,22 @@ class PenerimaanController extends Controller
             'no_referensi' => 'nullable|string|max:50',
             'keterangan' => 'nullable|string',
             'status' => 'required|in:pending,valid,ditolak,dibatalkan',
+            'bukti_pembayaran' => 'nullable|image|mimes:jpeg,png,jpg|max:2048', // Tambahan untuk edit
         ]);
+
+        // Logika Upload Bukti Pembayaran saat Edit
+        if ($request->hasFile('bukti_pembayaran')) {
+            // Hapus file lama jika ada
+            if ($penerimaan->bukti_pembayaran) {
+                Storage::disk('public')->delete($penerimaan->bukti_pembayaran);
+            }
+            $path = $request->file('bukti_pembayaran')->store('bukti-penerimaan', 'public');
+            $validated['bukti_pembayaran'] = $path;
+        }
 
         $penerimaan->update($validated);
 
-        \App\Models\ActivityLog::catat('update', 'penerimaan', 'Update: ' . $penerimaan->kode_penerimaan, $penerimaan->id);
+        \App\Models\ActivityLog::catat('update', 'penerimaan', 'Update: ' . $penerimaan->nomor_transaksi, $penerimaan->id);
 
         return redirect()->route('penerimaan.index')->with('success', 'Penerimaan diupdate.');
     }

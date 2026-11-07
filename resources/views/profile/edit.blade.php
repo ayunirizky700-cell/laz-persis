@@ -11,6 +11,13 @@
     <div class="py-8">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
 
+            {{-- Tampilkan Pesan Sukses --}}
+            @if (session('status') === 'profile-updated')
+                <div class="mb-4 bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded relative">
+                    Profil dan foto berhasil diperbarui!
+                </div>
+            @endif
+
             {{-- ============ HERO PROFILE BANNER ============ --}}
             <div
                 class="relative bg-gradient-to-br from-indigo-600 via-purple-600 to-pink-500 rounded-3xl shadow-2xl overflow-hidden mb-8">
@@ -22,23 +29,49 @@
                 <div class="relative p-8 md:p-12">
                     <div class="flex flex-col md:flex-row items-center md:items-start gap-6">
 
-                        {{-- Avatar --}}
-                        <div class="relative">
+                        {{-- Avatar & Upload Form --}}
+                        <div class="relative flex flex-col items-center">
+
+                            {{-- Foto Profil --}}
                             <div
-                                class="w-32 h-32 rounded-full bg-white shadow-2xl flex items-center justify-center border-4 border-white/50">
-                                <span
-                                    class="text-5xl font-bold bg-gradient-to-br from-indigo-600 to-purple-600 bg-clip-text text-transparent">
-                                    {{ strtoupper(substr(Auth::user()->nama ?? Auth::user()->name, 0, 1)) }}
-                                </span>
+                                class="w-32 h-32 rounded-full bg-white shadow-2xl flex items-center justify-center border-4 border-white/50 overflow-hidden">
+                                @if(Auth::user()->foto)
+                                    <img src="{{ asset('storage/' . Auth::user()->foto) }}" alt="Foto Profil"
+                                        class="w-full h-full object-cover">
+                                @else
+                                    <span
+                                        class="text-5xl font-bold bg-gradient-to-br from-indigo-600 to-purple-600 bg-clip-text text-transparent">
+                                        {{ strtoupper(substr(Auth::user()->nama ?? Auth::user()->name, 0, 1)) }}
+                                    </span>
+                                @endif
                             </div>
+
+                            {{-- Ikon Hijau (Status Online) --}}
                             <div
-                                class="absolute bottom-1 right-1 w-8 h-8 rounded-full bg-green-400 border-4 border-white flex items-center justify-center">
+                                class="absolute top-24 right-1 w-8 h-8 rounded-full bg-green-400 border-4 border-white flex items-center justify-center z-10">
                                 <div class="w-2 h-2 rounded-full bg-white"></div>
                             </div>
+
+                            {{-- Tombol Ganti Foto (Selalu Muncul) --}}
+                            <form id="form-foto" method="post" action="{{ route('profile.update') }}"
+                                enctype="multipart/form-data" class="mt-3 z-20">
+                                @csrf
+                                @method('patch')
+                                <input type="hidden" name="name" value="{{ Auth::user()->name }}">
+                                <input type="hidden" name="email" value="{{ Auth::user()->email }}">
+
+                                <input type="file" id="foto-input" name="foto" class="hidden" accept="image/*"
+                                    onchange="document.getElementById('form-foto').submit()">
+
+                                <label for="foto-input"
+                                    class="cursor-pointer bg-white/20 hover:bg-white/30 backdrop-blur-sm text-white px-4 py-1.5 rounded-full text-xs font-semibold transition-all shadow-sm border border-white/30 block text-center whitespace-nowrap">
+                                    📷 Ganti Foto
+                                </label>
+                            </form>
                         </div>
 
                         {{-- Info --}}
-                        <div class="flex-1 text-center md:text-left text-white">
+                        <div class="flex-1 text-center md:text-left text-white mt-4 md:mt-0">
                             <h3 class="text-3xl md:text-4xl font-bold">
                                 {{ Auth::user()->nama ?? Auth::user()->name }}
                             </h3>
